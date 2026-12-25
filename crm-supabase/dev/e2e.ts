@@ -200,6 +200,36 @@ await cenario('Google Agenda conectado', { viewport: { width: 1440, height: 900 
   passo('botão "Importar do Google" abre a importação', await p.isVisible('#impIni'));
 });
 
+console.log('\nApp aberto de um mês para o outro (celular deixa o app aberto)');
+{
+  const ctxV = await browser.newContext({ ...devices['iPhone 13'] });
+  const p = await ctxV.newPage();
+  p.on('pageerror', (e: any) => erros.push('virada: ' + e.message));
+  await rotear(p);
+  await p.clock.install({ time: new Date('2026-11-30T20:00:00-03:00') });
+  await p.goto('file://' + APP);
+  await p.waitForSelector('#loginForm', { state: 'visible' });
+  await p.fill('[name=email]', 'lara@exemplo.com'); await p.fill('[name=senha]', SENHA); await p.click('#loginBtn');
+  await p.waitForSelector('#shell:not(.hidden)', { timeout: 10000 }); await p.waitForTimeout(1200);
+  const mesPainel = async () => (await p.textContent('#page .month-nav')) || '';
+  const voltarAoApp = async (quando: string) => {
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await p.clock.setSystemTime(new Date(quando));
+    await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await p.waitForTimeout(1500);
+  };
+  passo('dia 30/11: painel mostra novembro', /novembro/i.test(await mesPainel()));
+  await voltarAoApp('2026-12-01T09:00:00-03:00');
+  passo('volta ao app no dia 1º/12: painel já mostra dezembro', /dezembro/i.test(await mesPainel()));
+  await p.click('[data-action=mais]'); await p.waitForTimeout(300); await p.click('[data-ir=financeiro]'); await p.waitForTimeout(1500);
+  passo('financeiro também está em dezembro', /dezembro/i.test((await p.textContent('#page .month-nav')) || ''));
+  await p.click('.bottom-nav [data-nav=dashboard]'); await p.waitForTimeout(1200);
+  await p.click('#page .month-nav [data-mes="-1"]'); await p.waitForTimeout(1200);
+  await voltarAoApp('2026-12-02T09:00:00-03:00');
+  passo('se ela voltou para novembro de propósito, continua em novembro', /novembro/i.test(await mesPainel()));
+  await ctxV.close();
+}
+
 await browser.close();
 await cli.end();
 console.log(`\n${passos - erros.filter((e) => !e.includes(':')).length} de ${passos} passos ok · ${chamadas} chamadas à função "api"`);

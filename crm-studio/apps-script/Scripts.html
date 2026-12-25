@@ -386,8 +386,7 @@ async function carregar() {
 }
 function abrirPortal(d) {
   Object.assign(S, { user: d.user, cfg: d.cfg, servicos: d.servicos, equipe: d.equipe, clientes: d.clientes });
-  S.dashMes = S.dashMes || hoje().slice(0, 7);
-  S.finMes = S.finMes || hoje().slice(0, 7);
+  acompanharData();
   $('#login').classList.add('hidden');
   $('#boot').classList.add('hidden');
   $('#shell').classList.remove('hidden');
@@ -486,7 +485,27 @@ function ir(page) {
   window.scrollTo(0, 0);
 }
 function limparCharts() { S.charts.forEach(c => { try { c.destroy(); } catch (e) {} }); S.charts = []; if (S.cal) { try { S.cal.destroy(); } catch (e) {} S.cal = null; } }
+/* O celular deixa o app aberto por dias. Quando vira o dia ou o mês, o painel,
+   o financeiro e a agenda acompanham (a não ser que você tenha ido para outro mês de propósito). */
+function acompanharData() {
+  const h = hoje(), antes = S.diaVisto;
+  if (antes === h) return false;
+  const mesAntes = antes ? antes.slice(0, 7) : null;
+  if (!S.dashMes || S.dashMes === mesAntes) S.dashMes = h.slice(0, 7);
+  if (!S.finMes || S.finMes === mesAntes) S.finMes = h.slice(0, 7);
+  if (S.agDia && S.agDia === antes) S.agDia = h;
+  S.diaVisto = h;
+  return !!antes;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { S.saiuEm = Date.now(); return; }
+  if (!S.user || $('#shell').classList.contains('hidden') || document.querySelector('.overlay')) return;
+  const mudouData = acompanharData();
+  // voltou para o app depois de um tempo: mostra os números atualizados
+  if (mudouData || (S.saiuEm && Date.now() - S.saiuEm > 5 * 60000)) render();
+});
 function render() {
+  acompanharData();
   limparCharts();
   const n = NAV.find(x => x.id === S.page) || NAV[0];
   $('#pageTitle').textContent = n.label;
